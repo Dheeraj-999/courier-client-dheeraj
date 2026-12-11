@@ -53,3 +53,28 @@ Used [httpbin.org](https://httpbin.org/) as a testing server to explore HTTP req
 | ----------- | --------- | ---------------------------- |
 | GET         | `/get`    | Retrieve request information |
 | GET         | `/headers |
+
+---
+
+## M2 – Authenticated Client Setup
+
+### Objective
+
+Created a reusable FastShip API client to manage authentication and HTTP configurations.
+
+### Implementation
+
+- Created the `FastShipClient` class.
+- Configured Bearer token authentication.
+- Added environment variable support using `FASTSHIP_TOKEN`.
+- Implemented a reusable `requests.Session()`.
+- Configured default HTTP headers.
+- Added default request timeout configuration.
+
+### Verification
+
+Successfully verified client initialization, authentication headers, base URL, and timeout settings.
+
+### Outcome
+
+A reusable authenticated HTTP client ready for courier shipment operations.
