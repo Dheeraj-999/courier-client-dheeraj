@@ -1,0 +1,19 @@
+
+# Virtual environment
+.venv/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+
+# IDE settings
+.idea/
+.vscode/
+
+# Build files
+dist/
+build/
+*.egg-info/
