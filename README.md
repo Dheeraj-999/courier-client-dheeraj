@@ -105,3 +105,29 @@ Implemented shipment creation functionality using the FastShip API client.
 ### Outcome
 
 The client can construct shipment creation requests and process courier API responses.
+
+
+### M4 – Track Shipment
+
+Implemented shipment tracking functionality using the FastShip API.
+
+**Features:**
+
+- Created `Tracking` dataclass to store shipment tracking details.
+- Implemented `track_shipment()` method in `FastShipClient`.
+- Used HTTP GET request to retrieve shipment information.
+- Passed AWB number through the API URL.
+- Handled server responses using JSON.
+- Converted ETA string into Python `date` object.
+- Exported `Tracking` model through `__init__.py`.
+
+**Concepts Learned:**
+
+- HTTP GET requests
+- API response handling
+- JSON to Python dictionary conversion
+- Dataclasses
+- Python date conversion
+- Package imports and exports
+=======
+

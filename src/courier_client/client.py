@@ -3,7 +3,7 @@ import os
 import requests
 
 from datetime import date
-from .models import Shipment, ShipmentRequest
+from .models import Shipment, ShipmentRequest, Tracking
 
 
 class FastShipClient:
@@ -83,5 +83,29 @@ class FastShipClient:
             shipment_id=data["shipment_id"],
             awb=data["awb"],
             status=data["status"],
+            eta=date.fromisoformat(data["eta"])
+        )
+
+    def track_shipment(self, awb: str) -> Tracking:
+        """Track an existing shipment using its AWB number."""
+
+        # Send GET request to fetch shipment tracking details.
+        response = self.session.get(
+            f"{self.base_url}/shipments/{awb}",
+            timeout=self.timeout
+        )
+
+        # Raise an error if the API returns an unsuccessful status.
+        response.raise_for_status()
+
+        # Read the JSON response.
+        data = response.json()
+
+        # Convert the response into a Tracking object.
+        return Tracking(
+            shipment_id=data["shipment_id"],
+            awb=data["awb"],
+            status=data["status"],
+            current_location=data["current_location"],
             eta=date.fromisoformat(data["eta"])
         )
