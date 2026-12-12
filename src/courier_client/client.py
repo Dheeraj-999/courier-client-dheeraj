@@ -3,7 +3,7 @@ import os
 import requests
 
 from datetime import date
-from .models import Shipment, ShipmentRequest, Tracking
+from .models import AddressUpdateRequest, Shipment, ShipmentRequest, Tracking
 
 
 class FastShipClient:
@@ -109,3 +109,51 @@ class FastShipClient:
             current_location=data["current_location"],
             eta=date.fromisoformat(data["eta"])
         )
+
+    def update_shipment(
+            self,
+            awb: str,
+            request: AddressUpdateRequest
+        ) -> Tracking:
+            """Update the delivery address of an existing shipment."""
+
+            # Prepare updated address details.
+            payload = {
+                "consignee": request.consignee,
+                "phone": request.phone,
+                "pincode": request.pincode
+            }
+
+            # Send PUT request to update shipment details.
+            response = self.session.put(
+                f"{self.base_url}/shipments/{awb}",
+                json=payload,
+                timeout=self.timeout
+            )
+
+            # Raise an error if the API returns an unsuccessful status.
+            response.raise_for_status()
+
+            # Read the JSON response.
+            data = response.json()
+
+            # Convert the response into a Tracking object.
+            return Tracking(
+                shipment_id=data["shipment_id"],
+                awb=data["awb"],
+                status=data["status"],
+                current_location=data["current_location"],
+                eta=date.fromisoformat(data["eta"])
+            )
+
+    def cancel_shipment(self, awb: str) -> None:
+        """Cancel an existing shipment."""
+
+        # Send DELETE request to cancel the shipment.
+        response = self.session.delete(
+            f"{self.base_url}/shipments/{awb}",
+            timeout=self.timeout
+        )
+
+        # Raise an error if the API returns an unsuccessful status.
+        response.raise_for_status()

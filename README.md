@@ -79,6 +79,10 @@ Successfully verified client initialization, authentication headers, base URL, a
 
 A reusable authenticated HTTP client ready for courier shipment operations.
 
+---
+
+---
+
 ## M3 – Create Shipment
 
 ### Objective
@@ -106,7 +110,6 @@ Implemented shipment creation functionality using the FastShip API client.
 
 The client can construct shipment creation requests and process courier API responses.
 
-
 ### M4 – Track Shipment
 
 Implemented shipment tracking functionality using the FastShip API.
@@ -128,6 +131,22 @@ Implemented shipment tracking functionality using the FastShip API.
 - JSON to Python dictionary conversion
 - Dataclasses
 - Python date conversion
-- Package imports and exports
-=======
+- # Package imports and exports
 
+## M5 – Update and Cancel Shipment
+
+Implemented shipment management operations in the Python client.
+
+### Features
+
+- Update shipment delivery details using a PUT request.
+- Cancel an existing shipment using a DELETE request.
+- Use AWB number to identify the shipment.
+- Handle unsuccessful HTTP responses using `raise_for_status()`.
+
+### Concepts Covered
+
+- HTTP PUT and DELETE methods
+- Updating JSON request payloads
+- Handling API responses
+- Reusing requests.Session
