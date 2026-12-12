@@ -27,10 +27,16 @@ class Shipment:
     status: str
     eta: date
 
-@dataclass
+@dataclass #to track the shipment status
 class Tracking:
     shipment_id: str
     awb: str
     status: str
     current_location: str
     eta: date
+
+@dataclass #to do update
+class AddressUpdateRequest:
+    consignee: str
+    phone: str
+    pincode: str
