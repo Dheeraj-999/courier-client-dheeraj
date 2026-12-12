@@ -78,3 +78,30 @@ Successfully verified client initialization, authentication headers, base URL, a
 ### Outcome
 
 A reusable authenticated HTTP client ready for courier shipment operations.
+
+## M3 – Create Shipment
+
+### Objective
+
+Implemented shipment creation functionality using the FastShip API client.
+
+### Implementation
+
+- Created `ShipmentRequest` dataclass to represent shipment input data.
+- Created `Shipment` dataclass to represent shipment response data.
+- Implemented `create_shipment()` method using HTTP POST.
+- Added Bearer token authentication through the reusable session.
+- Added Idempotency-Key header to prevent duplicate shipment creation.
+- Converted COD amount to a JSON-compatible string.
+- Converted ETA string into a Python `date` object.
+
+### Verification
+
+- Verified shipment request and response models.
+- Executed `create_shipment()` using a simulated API response.
+- Verified POST URL, request payload, and Idempotency-Key header.
+- Confirmed successful conversion into a `Shipment` object.
+
+### Outcome
+
+The client can construct shipment creation requests and process courier API responses.

@@ -1,7 +1,9 @@
 
 import os
-
 import requests
+
+from datetime import date
+from .models import Shipment, ShipmentRequest
 
 
 class FastShipClient:
@@ -34,8 +36,52 @@ class FastShipClient:
 
         # Configure default headers for every request.
         self.session.headers.update({
-             "Authorization": f"Bearer {self.token}",
+            "Authorization": f"Bearer {self.token}",
             "Accept": "application/json",
             "Content-Type": "application/json",
             "User-Agent": "courier-client/0.1.0"
         })
+
+    def create_shipment(
+        self,
+        request: ShipmentRequest,
+        idempotency_key: str
+    ) -> Shipment:
+        """
+        Create a shipment using the FastShip API.
+        """
+
+        # Step 1: Convert ShipmentRequest object into a dictionary.
+        # This dictionary will be sent as JSON in the POST request.
+        payload = {
+            "order_id": request.order_id,
+            "consignee": request.consignee,
+            "phone": request.phone,
+            "pincode": request.pincode,
+            "weight_g": request.weight_g,
+            "cod_amount": str(request.cod_amount)
+        }
+
+        # Step 2: Send POST request to the shipment endpoint.
+        # Session automatically includes our default authentication headers.
+        response = self.session.post(
+            f"{self.base_url}/shipments",
+            json=payload,
+            headers={"Idempotency-Key": idempotency_key},
+            timeout=self.timeout
+        )
+
+        # Step 3: Raise an exception if the server returns an error status.
+        response.raise_for_status()
+
+        # Step 4: Convert the server's JSON response into a Python dictionary.
+        data = response.json()
+
+        # Step 5: Convert the API response into a Shipment object.
+        # The ETA string is converted into a Python date object.
+        return Shipment(
+            shipment_id=data["shipment_id"],
+            awb=data["awb"],
+            status=data["status"],
+            eta=date.fromisoformat(data["eta"])
+        )
