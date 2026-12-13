@@ -198,3 +198,22 @@ Implemented automatic retry handling to improve reliability when temporary netwo
 ### Outcome
 
 The courier client can recover from temporary failures while avoiding unnecessary duplicate shipment creation.
+
+---
+
+## M8 – Logging
+
+Implemented Python logging to record important events and errors throughout the courier client.
+
+### Features
+
+- Created a reusable module-level logger.
+- Added logs for client initialization and HTTP requests.
+- Recorded server response status codes.
+- Logged retry attempts and backoff delays.
+- Logged network failures and API errors.
+- Added `NullHandler` to avoid forcing logging configuration on library users.
+
+### Outcome
+
+The courier client now provides better visibility into its internal operations, making debugging and troubleshooting easier.
