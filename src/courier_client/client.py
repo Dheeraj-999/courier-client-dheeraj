@@ -1,6 +1,6 @@
 
 import os
-from urllib import response
+import time
 import requests
 from .exceptions import (
     APIError,
@@ -14,16 +14,23 @@ from .models import AddressUpdateRequest, Shipment, ShipmentRequest, Tracking
 
 
 class FastShipClient:
-    """
-    Reusable client for communicating with the FastShip courier API.
-    """
+    """Reusable client for communicating with the FastShip courier API."""
+
+    RETRYABLE_STATUS_CODES = (429, 502, 503, 504)
+
+
 
     def __init__(
         self,
         base_url: str,
         token: str | None = None,
-        timeout: tuple[float, float] = (3.05, 10)
+        timeout: tuple[float, float] = (3.05, 10),
+        max_retries: int = 3,
+        backoff_factor: float = 0.5
     ) -> None:
+
+        self.max_retries = max_retries
+        self.backoff_factor = backoff_factor
 
         # Store the API base URL without a trailing slash.
         self.base_url = base_url.rstrip("/")
@@ -185,25 +192,69 @@ class FastShipClient:
                 f"API request failed with status code {response.status_code}"
             )
 
-    def _send_request(self, method, url, **kwargs): #handles network errors and sends HTTP requests
-        """Send an HTTP request and handle network errors."""
+#backoff_time method to calculate the waiting time before the next retry
+    def _get_backoff_time(self, attempt: int) -> float:
+        """Calculate the waiting time before the next retry."""
 
-        try:
-            response = self.session.request(
-                method,
-                url,
-                **kwargs
+        return self.backoff_factor * (2 ** attempt)
+
+
+#method to send HTTP requests and handle network errors
+    
+    def _send_request(self, method, url, **kwargs):
+        """Send an HTTP request with retry handling."""
+
+        is_retry_safe = (
+            method.upper() != "POST"
+            or bool(kwargs.get("headers", {}).get("Idempotency-Key"))
+        )
+
+        for attempt in range(self.max_retries + 1):
+
+            try:
+                response = self.session.request(
+                    method,
+                    url,
+                    **kwargs
+                )
+
+                # Return immediately if the response is successful
+                # or its status code is not retryable.
+                if (
+                    response.status_code not in self.RETRYABLE_STATUS_CODES
+                    or not is_retry_safe
+                ):
+                     return response
+                
+                # Stop if no retries are left.
+                if attempt == self.max_retries:
+                    return response
+
+            except requests.exceptions.RequestException as error:
+
+                if attempt == self.max_retries or not is_retry_safe:
+                    raise NetworkError(
+                        "Request failed; retry limit reached or request is not safe to retry."
+                    ) from error
+
+            #server side se jo respnse aaya, uske according wait karna hoga, ya phir backoff time ke according wait karna hoga
+        retry_after = self._get_retry_after(response)
+
+        wait_time = (
+                retry_after
+                if retry_after is not None
+                else self._get_backoff_time(attempt)
             )
 
-            return response
+        time.sleep(wait_time)
 
-        except requests.exceptions.Timeout as error:
-            raise NetworkError("The request timed out.") from error
+#from the server's Retry-After header, we can get the time to wait before retrying the request. If the header is not present, we use an exponential backoff strategy to calculate the wait time.
+    def _get_retry_after(self, response) -> float | None:
+        """Get retry delay from the server's Retry-After header."""
 
-        except requests.exceptions.ConnectionError as error:
-            raise NetworkError("Unable to connect to the courier server.") from error
+        retry_after = response.headers.get("Retry-After")
 
-        except requests.exceptions.RequestException as error:
-            raise NetworkError(
-                "An unexpected request error occurred."
-            ) from error
+        if retry_after and retry_after.isdigit():
+            return float(retry_after)
+
+        return None
