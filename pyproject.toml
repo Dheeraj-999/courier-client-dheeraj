@@ -11,6 +11,8 @@ requires-python = ">=3.10"
 dependencies = [
     "requests>=2.31,<3"
 ]
+[project.scripts]
+courier = "courier_client.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

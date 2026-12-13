@@ -217,3 +217,23 @@ Implemented Python logging to record important events and errors throughout the 
 ### Outcome
 
 The courier client now provides better visibility into its internal operations, making debugging and troubleshooting easier.
+
+---
+
+## M9 – Command-Line Interface (CLI)
+
+Implemented a command-line interface using Python's `argparse` module.
+
+### Features
+
+- Added shipment creation, tracking, and cancellation commands.
+- Used subparsers to handle individual command arguments.
+- Integrated CLI commands with the existing FastShipClient.
+- Added environment-based API URL and authentication configuration.
+- Generated unique idempotency keys for shipment creation.
+- Added command-line error handling.
+- Registered the `courier` executable through `pyproject.toml`.
+
+### Outcome
+
+Users can perform courier shipment operations directly from the terminal without writing separate Python scripts.
