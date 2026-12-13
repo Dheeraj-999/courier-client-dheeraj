@@ -150,3 +150,32 @@ Implemented shipment management operations in the Python client.
 - Updating JSON request payloads
 - Handling API responses
 - Reusing requests.Session
+
+---
+
+## M6 – Custom Exception Handling
+
+Implemented custom exception handling to make the courier client easier to understand and manage when errors occur.
+
+### Features
+
+- Created a custom exception hierarchy using `CourierClientError`.
+- Added specific exceptions for authentication, missing shipments, API failures, and network errors.
+- Centralized HTTP response handling using `_handle_response()`.
+- Centralized HTTP requests and network error handling using `_send_request()`.
+- Used exception chaining (`raise ... from error`) to preserve original errors.
+
+### Exception Hierarchy
+
+```text
+Exception
+└── CourierClientError
+    ├── AuthenticationError
+    ├── ShipmentNotFoundError
+    ├── APIError
+    └── NetworkError
+```
+
+### Outcome
+
+The client now provides clear, consistent, and reusable error handling across shipment creation, tracking, updating, and cancellation.

@@ -6,3 +6,11 @@ from .models import (
 )
 
 from .client import FastShipClient
+
+from .exceptions import (
+    CourierClientError,
+    AuthenticationError,
+    ShipmentNotFoundError,
+    APIError,
+    NetworkError
+)

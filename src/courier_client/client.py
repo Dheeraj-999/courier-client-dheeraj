@@ -1,6 +1,13 @@
 
 import os
+from urllib import response
 import requests
+from .exceptions import (
+    APIError,
+    AuthenticationError,
+    ShipmentNotFoundError,
+    NetworkError
+)
 
 from datetime import date
 from .models import AddressUpdateRequest, Shipment, ShipmentRequest, Tracking
@@ -64,7 +71,8 @@ class FastShipClient:
 
         # Step 2: Send POST request to the shipment endpoint.
         # Session automatically includes our default authentication headers.
-        response = self.session.post(
+        response = self._send_request(
+            "POST",
             f"{self.base_url}/shipments",
             json=payload,
             headers={"Idempotency-Key": idempotency_key},
@@ -72,7 +80,8 @@ class FastShipClient:
         )
 
         # Step 3: Raise an exception if the server returns an error status.
-        response.raise_for_status()
+        self._handle_response(response)
+
 
         # Step 4: Convert the server's JSON response into a Python dictionary.
         data = response.json()
@@ -90,13 +99,14 @@ class FastShipClient:
         """Track an existing shipment using its AWB number."""
 
         # Send GET request to fetch shipment tracking details.
-        response = self.session.get(
+        response = self._send_request(
+            "GET",
             f"{self.base_url}/shipments/{awb}",
             timeout=self.timeout
         )
 
         # Raise an error if the API returns an unsuccessful status.
-        response.raise_for_status()
+        self._handle_response(response)
 
         # Read the JSON response.
         data = response.json()
@@ -125,14 +135,15 @@ class FastShipClient:
             }
 
             # Send PUT request to update shipment details.
-            response = self.session.put(
+            response = self._send_request(
+                "PUT",
                 f"{self.base_url}/shipments/{awb}",
                 json=payload,
                 timeout=self.timeout
             )
 
             # Raise an error if the API returns an unsuccessful status.
-            response.raise_for_status()
+            self._handle_response(response)
 
             # Read the JSON response.
             data = response.json()
@@ -150,10 +161,49 @@ class FastShipClient:
         """Cancel an existing shipment."""
 
         # Send DELETE request to cancel the shipment.
-        response = self.session.delete(
+        response = self._send_request(
+            "DELETE",
             f"{self.base_url}/shipments/{awb}",
             timeout=self.timeout
         )
 
         # Raise an error if the API returns an unsuccessful status.
-        response.raise_for_status()
+        self._handle_response(response)
+
+#Common method to handle unsuccessful API responses
+    def _handle_response(self, response):
+        """Handle unsuccessful API responses."""
+
+        if response.status_code in (401, 403):
+            raise AuthenticationError("Authentication failed.")
+
+        if response.status_code == 404:
+            raise ShipmentNotFoundError("Shipment not found.")
+
+        if not response.ok:
+            raise APIError(
+                f"API request failed with status code {response.status_code}"
+            )
+
+    def _send_request(self, method, url, **kwargs): #handles network errors and sends HTTP requests
+        """Send an HTTP request and handle network errors."""
+
+        try:
+            response = self.session.request(
+                method,
+                url,
+                **kwargs
+            )
+
+            return response
+
+        except requests.exceptions.Timeout as error:
+            raise NetworkError("The request timed out.") from error
+
+        except requests.exceptions.ConnectionError as error:
+            raise NetworkError("Unable to connect to the courier server.") from error
+
+        except requests.exceptions.RequestException as error:
+            raise NetworkError(
+                "An unexpected request error occurred."
+            ) from error
