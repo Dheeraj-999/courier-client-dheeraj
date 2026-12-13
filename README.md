@@ -179,3 +179,22 @@ Exception
 ### Outcome
 
 The client now provides clear, consistent, and reusable error handling across shipment creation, tracking, updating, and cancellation.
+
+---
+
+## M7 – Retries and Exponential Backoff
+
+Implemented automatic retry handling to improve reliability when temporary network or server failures occur.
+
+### Features
+
+- Configurable maximum retry attempts.
+- Exponential backoff between retry attempts.
+- Retries for temporary HTTP errors (429, 502, 503, 504).
+- Handles network errors and timeouts.
+- Respects the server's `Retry-After` header when it provides a numeric delay.
+- Prevents unsafe POST retries without an idempotency key.
+
+### Outcome
+
+The courier client can recover from temporary failures while avoiding unnecessary duplicate shipment creation.
