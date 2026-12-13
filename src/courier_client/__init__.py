@@ -14,3 +14,7 @@ from .exceptions import (
     APIError,
     NetworkError
 )
+
+import logging
+
+logging.getLogger(__name__).addHandler(logging.NullHandler())

@@ -1,7 +1,8 @@
-
+import logging
 import os
 import time
 import requests
+logger = logging.getLogger(__name__)
 from .exceptions import (
     APIError,
     AuthenticationError,
@@ -55,6 +56,7 @@ class FastShipClient:
             "Content-Type": "application/json",
             "User-Agent": "courier-client/0.1.0"
         })
+        logger.info("FastShip client initialized.")
 
     def create_shipment(
         self,
@@ -182,15 +184,23 @@ class FastShipClient:
         """Handle unsuccessful API responses."""
 
         if response.status_code in (401, 403):
+            logger.error("Authentication failed. Status: %s", response.status_code)
             raise AuthenticationError("Authentication failed.")
 
         if response.status_code == 404:
+            logger.warning("Shipment not found. Status: 404")
             raise ShipmentNotFoundError("Shipment not found.")
 
         if not response.ok:
+            logger.error("API request failed. Status: %s", response.status_code)
             raise APIError(
                 f"API request failed with status code {response.status_code}"
             )
+
+        logger.info(
+            "API request completed successfully. Status: %s",
+            response.status_code
+        )
 
 #backoff_time method to calculate the waiting time before the next retry
     def _get_backoff_time(self, attempt: int) -> float:
@@ -209,6 +219,9 @@ class FastShipClient:
             or bool(kwargs.get("headers", {}).get("Idempotency-Key"))
         )
 
+        logger.info("Sending %s request to %s", method.upper(), url)
+
+
         for attempt in range(self.max_retries + 1):
 
             try:
@@ -217,6 +230,8 @@ class FastShipClient:
                     url,
                     **kwargs
                 )
+
+                logger.info("Received response with status code %s", response.status_code)
 
                 # Return immediately if the response is successful
                 # or its status code is not retryable.
@@ -228,11 +243,21 @@ class FastShipClient:
                 
                 # Stop if no retries are left.
                 if attempt == self.max_retries:
+                    logger.error("Maximum retries reached. Status: %s", response.status_code)
                     return response
 
+                logger.warning(
+                    "Retryable status %s received. Retry attempt %s of %s.",
+                    response.status_code,
+                    attempt + 1,
+                    self.max_retries
+                )
+
             except requests.exceptions.RequestException as error:
+                logger.warning("Network request failed: %s", error)
 
                 if attempt == self.max_retries or not is_retry_safe:
+                    logger.error("Network request failed permanently: %s", error)
                     raise NetworkError(
                         "Request failed; retry limit reached or request is not safe to retry."
                     ) from error
@@ -247,6 +272,9 @@ class FastShipClient:
             )
 
         time.sleep(wait_time)
+
+        logger.info("Waiting %.2f seconds before retry.", wait_time)
+
 
 #from the server's Retry-After header, we can get the time to wait before retrying the request. If the header is not present, we use an exponential backoff strategy to calculate the wait time.
     def _get_retry_after(self, response) -> float | None:
