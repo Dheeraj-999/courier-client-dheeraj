@@ -238,15 +238,15 @@ class FastShipClient:
                     ) from error
 
             #server side se jo respnse aaya, uske according wait karna hoga, ya phir backoff time ke according wait karna hoga
-        retry_after = self._get_retry_after(response)
+            retry_after = self._get_retry_after(response)
 
-        wait_time = (
-                retry_after
-                if retry_after is not None
-                else self._get_backoff_time(attempt)
-            )
+            wait_time = (
+                    retry_after
+                    if retry_after is not None
+                    else self._get_backoff_time(attempt)
+                )
 
-        time.sleep(wait_time)
+            time.sleep(wait_time)
 
 #from the server's Retry-After header, we can get the time to wait before retrying the request. If the header is not present, we use an exponential backoff strategy to calculate the wait time.
     def _get_retry_after(self, response) -> float | None:
