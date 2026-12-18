@@ -194,6 +194,7 @@ Implemented automatic retry handling to improve reliability when temporary netwo
 - Handles network errors and timeouts.
 - Respects the server's `Retry-After` header when it provides a numeric delay.
 - Prevents unsafe POST retries without an idempotency key.
+- Retry functionality is implemented inside `client.py` (not a separate `retry.py` module) and is reused by all request methods through `_send_request()`.
 
 ### Outcome
 
@@ -237,3 +238,67 @@ Implemented a command-line interface using Python's `argparse` module.
 ### Outcome
 
 Users can perform courier shipment operations directly from the terminal without writing separate Python scripts.
+
+---
+
+## M10 – Pagination Iterator
+
+Implemented a pagination iterator to read large shipment collections page by page.
+
+### What Pagination Is
+
+Pagination splits a large API result into smaller pages. Instead of returning every shipment at once, the API returns one page of `items` and a `next_page` value that points to the next page.
+
+### Why Pagination Is Needed
+
+- Shipment lists can be very large.
+- Loading every page into one list uses unnecessary memory.
+- Pagination lets the client process shipments as they arrive.
+
+### How `iter_shipments()` Works
+
+`iter_shipments(status=None, page_size=100)` is a generator method on `FastShipClient`.
+
+- It starts at the first page (`page=1`) and requests one page at a time through the existing `_send_request()` method.
+- It passes `page_size` to the API and includes `status` only when a status filter is provided.
+- It reads the `items` list from each response and converts each shipment dictionary into the existing `Shipment` dataclass.
+- It yields each `Shipment` object one at a time.
+- After a page is finished, it reads `next_page` from the response and fetches that next page.
+- When `next_page` is `null` (`None` in Python), the generator stops.
+
+### How `yield` Works in This Feature
+
+`yield` turns `iter_shipments()` into a Python generator. Instead of building and returning a full list, the method pauses after each yielded shipment and resumes when the caller asks for the next one. This means the next API page is fetched only when iteration continues.
+
+### How `next_page` Controls Pagination
+
+- `next_page: 2` means there is another page to fetch.
+- `next_page: null` means the current page is the last page.
+
+### Why Lazy Pagination Reduces Memory Consumption
+
+The generator keeps only the current response page and the current shipment being yielded. It does not accumulate all shipments from all pages in memory, so memory use stays bounded by the page size instead of growing with the total number of shipments.
+
+### Expected Usage
+
+```python
+shipments = [
+    shipment.awb
+    for shipment in client.iter_shipments(
+        status="IN_TRANSIT",
+        page_size=2
+    )
+]
+
+print(shipments)
+
+# Expected:
+# ['FS1', 'FS2', 'FS3']
+```
+
+### Notes
+
+- Invalid `page_size` values are rejected with `ValueError`.
+- Malformed pagination responses are reported as `APIError`.
+- Pagination reuses the existing retry, timeout, authentication, and exception-handling behavior in `client.py`.
+

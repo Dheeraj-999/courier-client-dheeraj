@@ -1,17 +1,20 @@
 import logging
 import os
 import time
+from datetime import date
+from typing import Generator
+
 import requests
-logger = logging.getLogger(__name__)
+
 from .exceptions import (
     APIError,
     AuthenticationError,
+    NetworkError,
     ShipmentNotFoundError,
-    NetworkError
 )
-
-from datetime import date
 from .models import AddressUpdateRequest, Shipment, ShipmentRequest, Tracking
+
+logger = logging.getLogger(__name__)
 
 
 class FastShipClient:
@@ -50,6 +53,7 @@ class FastShipClient:
         self.session = requests.Session()
 
         # Configure default headers for every request.
+        # headers.update makes a header ready for all requests.
         self.session.headers.update({
             "Authorization": f"Bearer {self.token}",
             "Accept": "application/json",
@@ -179,6 +183,68 @@ class FastShipClient:
         # Raise an error if the API returns an unsuccessful status.
         self._handle_response(response)
 
+    def iter_shipments(
+        self,
+        status: str | None = None,
+        page_size: int = 100
+    ) -> Generator[Shipment, None, None]:
+        """Yield shipments one page at a time using the API's next_page value."""
+
+        if not isinstance(page_size, int) or page_size < 1:
+            raise ValueError("page_size must be a positive integer.")
+
+        page = 1
+
+        while True:
+            params = {"page": page, "page_size": page_size}
+            if status is not None:
+                params["status"] = status
+
+            response = self._send_request(
+                "GET",
+                f"{self.base_url}/shipments",
+                params=params,
+                timeout=self.timeout
+            )
+
+            self._handle_response(response)
+
+            try:
+                data = response.json()
+            except ValueError as error:
+                raise APIError("API response was not valid JSON.") from error
+
+            if not isinstance(data, dict):
+                raise APIError("API response must be a JSON object.")
+
+            if "items" not in data or "next_page" not in data:
+                raise APIError("API response is missing pagination fields.")
+
+            items = data["items"]
+            if not isinstance(items, list):
+                raise APIError("API response items must be a list.")
+
+            for item in items:
+                if not isinstance(item, dict):
+                    raise APIError("Shipment item must be a JSON object.")
+                try:
+                    yield Shipment(
+                        shipment_id=item["shipment_id"],
+                        awb=item["awb"],
+                        status=item["status"],
+                        eta=date.fromisoformat(item["eta"])
+                    )
+                except (KeyError, TypeError, ValueError) as error:
+                    raise APIError("Shipment item is missing or has invalid fields.") from error
+
+            next_page = data["next_page"]
+            if next_page is None:
+                return
+            if not isinstance(next_page, int) or next_page < 1:
+                raise APIError("API response next_page must be a positive integer or null.")
+
+            page = next_page
+
 #Common method to handle unsuccessful API responses
     def _handle_response(self, response):
         """Handle unsuccessful API responses."""
@@ -262,18 +328,17 @@ class FastShipClient:
                         "Request failed; retry limit reached or request is not safe to retry."
                     ) from error
 
-            #server side se jo respnse aaya, uske according wait karna hoga, ya phir backoff time ke according wait karna hoga
-        retry_after = self._get_retry_after(response)
+            # Server told us to wait, or use exponential backoff.
+            retry_after = self._get_retry_after(response)
 
-        wait_time = (
+            wait_time = (
                 retry_after
                 if retry_after is not None
                 else self._get_backoff_time(attempt)
             )
 
-        time.sleep(wait_time)
-
-        logger.info("Waiting %.2f seconds before retry.", wait_time)
+            logger.info("Waiting %.2f seconds before retry.", wait_time)
+            time.sleep(wait_time)
 
 
 #from the server's Retry-After header, we can get the time to wait before retrying the request. If the header is not present, we use an exponential backoff strategy to calculate the wait time.
